@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KUIZ TUNAI | Admin Dashboard</title>
+  <style>
+    :root{--bg:#0b1220;--panel:#151f30;--panel2:#1c2a3d;--text:#eef4ff;--muted:#9eafc6;--green:#08d69a;--gold:#ffc83d;--red:#ff6577;--line:#2c3b51}
+    *{box-sizing:border-box} body{margin:0;background:linear-gradient(140deg,#08111d,#111c2e 60%,#07121b);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--text);min-height:100vh}
+    .wrap{max-width:980px;margin:auto;padding:22px 16px 50px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px}
+    .brand{display:flex;align-items:center;gap:12px;font-weight:800;font-size:20px}.logo{background:var(--green);color:#06251b;width:44px;height:44px;border-radius:13px;display:grid;place-items:center;font-size:23px}
+    .tag{color:var(--muted);font-size:12px;font-weight:600}.panel{background:rgba(21,31,48,.95);border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:18px;box-shadow:0 12px 35px #0002}
+    h1{font-size:clamp(24px,5vw,34px);margin:0 0 8px} h2{font-size:20px;margin:0 0 15px} p{color:var(--muted);margin:0 0 16px}
+    label{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px} input,select,textarea{width:100%;background:#0b1524;border:1px solid var(--line);border-radius:10px;padding:12px;color:var(--text);font:inherit}
+    button{border:0;border-radius:11px;padding:12px 16px;font-weight:750;font:inherit;cursor:pointer} .primary{background:var(--green);color:#06251b}.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)}.danger{background:#44202b;color:#ffb6c0}
+    .row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1}.hidden{display:none!important}.status{display:inline-block;padding:5px 10px;border-radius:30px;font-size:12px;font-weight:800}.open{background:#123d32;color:#72ffd0}.closed{background:#3d2931;color:#ffb0bd}.quizgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}.quiz{background:#101a29;border:1px solid var(--line);border-radius:15px;padding:16px}.quizhead{display:flex;justify-content:space-between;gap:8px;align-items:start}.quiz h3{margin:0 0 7px}.quiz .prize{color:var(--gold);font-weight:850}.quiz small{color:var(--muted)}.quiz button{width:100%;margin-top:12px}.note{font-size:12px;line-height:1.6;color:var(--muted)}.error{color:#ff9eac}.success{color:#80ffd1}footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><div class="logo">🏆</div><div>KUIZ TUNAI<div class="tag">ADMIN DASHBOARD</div></div></div>
+    <button id="logoutBtn" class="secondary hidden">Log keluar</button>
+  </header>
+
+  <section class="panel">
+    <h1>Panel Admin</h1>
+    <p>Urus status akses kategori kuiz. Dashboard ini menggunakan Firebase Authentication dan Cloud Firestore.</p>
+    <div id="firebaseWarning" class="note">Peringatan: Masukkan Firebase web config dalam kod sebelum digunakan.</div>
+  </section>
+
+  <section id="loginPanel" class="panel">
+    <h2>Log masuk Admin</h2>
+    <label for="email">E-mel Admin</label><input id="email" type="email" placeholder="admin@email.com" autocomplete="username">
+    <label for="password">Kata laluan</label><input id="password" type="password" placeholder="Kata laluan Firebase" autocomplete="current-password">
+    <button id="loginBtn" class="primary" style="width:100%;margin-top:16px">Log masuk</button>
+    <div id="loginMsg" class="note" style="margin-top:12px"></div>
+  </section>
+
+  <section id="dashboard" class="hidden">
+    <div class="panel">
+      <div class="row" style="align-items:center">
+        <div><h2>Pengurusan Kategori Kuiz</h2><p style="margin:0">Status disimpan dalam Firestore collection <b>quizzes</b>.</p></div>
+        <button id="refreshBtn" class="secondary">Muat semula</button>
+      </div>
+      <div id="quizGrid" class="quizgrid" style="margin-top:18px"></div>
+      <div id="dashMsg" class="note" style="margin-top:14px"></div>
+    </div>
+    <div class="panel">
+      <h2>Nota konfigurasi</h2>
+      <p class="note">Dokumen Firestore akan menggunakan ID quiz01 hingga quiz05 dan medan: title, prize, questionCount, status. Status ialah <b>open</b> atau <b>closed</b>. Aplikasi Flutter perlu membaca dokumen yang sama untuk mengemas kini paparan kategori dan mengawal akses kuiz.</p>
+      <p class="note">Pastikan Firestore Rules menghadkan perubahan kepada akaun admin sahaja. Jangan letakkan service-account key atau kunci rahsia server dalam fail HTML/GitHub Pages.</p>
+    </div>
+  </section>
+  <footer>KUIZ TUNAI • Admin Dashboard</footer>
+</div>
+
+<script type="module">
+  // 1) Gantikan nilai di bawah dengan Firebase Web App config milik projek anda.
+  // Firebase Console > Project settings > Your apps > Web app > SDK setup and configuration.
+  const firebaseConfig = {
+    apiKey: "PASTE_API_KEY_HERE",
+    authDomain: "PASTE_AUTH_DOMAIN_HERE",
+    projectId: "PASTE_PROJECT_ID_HERE",
+    storageBucket: "PASTE_STORAGE_BUCKET_HERE",
+    messagingSenderId: "PASTE_MESSAGING_SENDER_ID_HERE",
+    appId: "PASTE_APP_ID_HERE"
+  };
+
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  const loginPanel = document.getElementById("loginPanel");
+  const dashboard = document.getElementById("dashboard");
+  const logoutBtn = document.getElementById("logoutBtn");
+  const loginMsg = document.getElementById("loginMsg");
+  const dashMsg = document.getElementById("dashMsg");
+  const quizGrid = document.getElementById("quizGrid");
+
+  const quizDefaults = [
+    {id:"quiz01", title:"KUIZ 01", prize:50, questionCount:30},
+    {id:"quiz02", title:"KUIZ 02", prize:199, questionCount:35},
+    {id:"quiz03", title:"KUIZ 03", prize:299, questionCount:40},
+    {id:"quiz04", title:"KUIZ 04", prize:399, questionCount:45},
+    {id:"quiz05", title:"KUIZ 05", prize:499, questionCount:50}
+  ];
+
+  let auth, db;
+  const configured = !Object.values(firebaseConfig).some(v => String(v).includes("PASTE_"));
+  document.getElementById("firebaseWarning").textContent = configured
+    ? "Firebase config telah diisi. Pastikan Authentication dan Firestore sudah diaktifkan."
+    : "Belum disambungkan: isi Firebase Web config di dalam kod ini dahulu.";
+
+  if (configured) {
+    const app = initializeApp(firebaseConfig);
+    auth = getAuth(app);
+    db = getFirestore(app);
+    onAuthStateChanged(auth, user => {
+      loginPanel.classList.toggle("hidden", !!user);
+      dashboard.classList.toggle("hidden", !user);
+      logoutBtn.classList.toggle("hidden", !user);
+      if (user) loadQuizzes();
+    });
+  } else {
+    document.getElementById("loginBtn").disabled = true;
+    loginMsg.textContent = "Isi Firebase config dahulu, kemudian commit dan reload halaman.";
+    loginMsg.className = "note error";
+  }
+
+  document.getElementById("loginBtn").addEventListener("click", async () => {
+    loginMsg.textContent = "";
+    try {
+      await signInWithEmailAndPassword(auth, document.getElementById("email").value.trim(), document.getElementById("password").value);
+    } catch (e) {
+      loginMsg.textContent = "Log masuk gagal: " + e.message;
+      loginMsg.className = "note error";
+    }
+  });
+
+  logoutBtn.addEventListener("click", () => signOut(auth));
+  document.getElementById("refreshBtn").addEventListener("click", loadQuizzes);
+
+  async function loadQuizzes() {
+    quizGrid.innerHTML = "";
+    dashMsg.textContent = "Memuatkan data kuiz…";
+    try {
+      for (const q of quizDefaults) {
+        const ref = doc(db, "quizzes", q.id);
+        const snap = await getDoc(ref);
+        const data = snap.exists() ? snap.data() : {...q, status:"closed"};
+        if (!snap.exists()) await setDoc(ref, data);
+        renderQuiz(q, data);
+      }
+      dashMsg.textContent = "Data kuiz berjaya dimuatkan.";
+      dashMsg.className = "note success";
+    } catch (e) {
+      dashMsg.textContent = "Gagal memuatkan kuiz: " + e.message + " — semak Firestore Rules dan sambungan Firebase.";
+      dashMsg.className = "note error";
+    }
+  }
+
+  function renderQuiz(q, data) {
+    const isOpen = data.status === "open";
+    const card = document.createElement("article");
+    card.className = "quiz";
+    card.innerHTML = `
+      <div class="quizhead"><div><h3>${q.title}</h3><small>${q.questionCount} soalan</small></div>
+      <span class="status ${isOpen ? "open" : "closed"}">${isOpen ? "DIBUKA" : "DITUTUP"}</span></div>
+      <div class="prize" style="font-size:24px;margin-top:12px">RM${q.prize}</div>
+      <button class="${isOpen ? "danger" : "primary"}">${isOpen ? "Tutup kuiz" : "Buka kuiz"}</button>`;
+    card.querySelector("button").addEventListener("click", async () => {
+      const nextStatus = isOpen ? "closed" : "open";
+      card.querySelector("button").disabled = true;
+      try {
+        await setDoc(doc(db, "quizzes", q.id), {...q, status:nextStatus, updatedAt:new Date().toISOString()}, {merge:true});
+        await loadQuizzes();
+      } catch (e) {
+        dashMsg.textContent = "Perubahan gagal: " + e.message;
+        dashMsg.className = "note error";
+      }
+    });
+    quizGrid.appendChild(card);
+  }
+</script>
+</body>
+</html>
